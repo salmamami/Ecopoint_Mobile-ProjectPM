@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../auth/data/auth_api.dart';
+import '../../transactions/data/transactions_api.dart';
+import '../../transactions/presentation/transaction_flow.dart';
 
 const _green = Color(0xFF2D7A40);
 const _deepGreen = Color(0xFF08663E);
@@ -27,6 +29,8 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedTab = 0;
+  int _historyRevision = 0;
+  late final TransactionsService _transactionsService = TransactionsApi();
 
   bool get _isPartner => widget.session.user.role == 'PARTNER';
 
@@ -123,8 +127,8 @@ class _HomeScreenState extends State<HomeScreen> {
           children: [
             Expanded(
               child: _QuickAction(
-                title: 'Scan untuk setor',
-                subtitle: 'Pindai QR mitra',
+                title: 'QR untuk setor',
+                subtitle: 'Tampilkan QR nasabah',
                 icon: Icons.qr_code_scanner_rounded,
                 onTap: () => setState(() => _selectedTab = 2),
               ),
@@ -154,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const _SectionTitle(title: 'Aktivitas terbaru'),
         const SizedBox(height: 12),
         const _EmptyActivityCard(
-          message: 'Riwayat setoran akan tampil di sini setelah fitur transaksi tersedia.',
+          message: 'Riwayat setoran dapat dilihat di tab Aktivitas.',
         ),
       ],
     );
@@ -195,7 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Data ringkasan akan muncul setelah layanan operasional tersedia.',
+          'Data nasabah belum tersedia. Riwayat setoran ada di menu Transaksi.',
           style: TextStyle(color: _muted, fontSize: 12),
         ),
         const SizedBox(height: 24),
@@ -218,7 +222,7 @@ class _HomeScreenState extends State<HomeScreen> {
         const _SectionTitle(title: 'Aktivitas terbaru'),
         const SizedBox(height: 12),
         const _EmptyActivityCard(
-          message: 'Aktivitas mitra akan tampil di sini setelah fitur transaksi tersedia.',
+          message: 'Aktivitas setoran dapat dilihat di tab Transaksi.',
         ),
       ],
     );
@@ -226,18 +230,34 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildSelectedTab() {
     if (_selectedTab == 4) return _buildProfile();
-    final isScan = _selectedTab == 2;
+    if (_selectedTab == 2) {
+      if (!_isPartner) return CustomerQrScreen(session: widget.session);
+      return PartnerScanScreen(
+        session: widget.session,
+        transactionsService: _transactionsService,
+        onDepositSaved: () {
+          setState(() {
+            _selectedTab = 3;
+            _historyRevision++;
+          });
+        },
+      );
+    }
+    if ((!_isPartner && _selectedTab == 1) ||
+        (_isPartner && _selectedTab == 3)) {
+      return DepositHistoryScreen(
+        key: ValueKey(_historyRevision),
+        session: widget.session,
+        isPartner: _isPartner,
+        transactionsService: _transactionsService,
+      );
+    }
+
     final isPartnerMembers = _isPartner && _selectedTab == 1;
-    final title = isScan
-        ? 'Scan QR'
-        : isPartnerMembers
-        ? 'Data nasabah'
-        : _tabs[_selectedTab].label;
-    final description = isScan
-        ? 'Pemindaian QR akan tersedia setelah fitur setoran terhubung.'
-        : isPartnerMembers
+    final title = isPartnerMembers ? 'Data nasabah' : _tabs[_selectedTab].label;
+    final description = isPartnerMembers
         ? 'Data anggota akan tampil setelah layanan nasabah tersedia.'
-        : 'Data aktivitas akan tampil setelah layanan transaksi tersedia.';
+        : 'Ringkasan saldo akan tersedia setelah fitur keuangan terhubung.';
 
     return Center(
       child: Padding(

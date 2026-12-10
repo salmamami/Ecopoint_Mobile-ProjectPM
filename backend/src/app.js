@@ -5,6 +5,7 @@ import helmet from 'helmet';
 import { z } from 'zod';
 
 import { AuthError, createAuthService } from './auth/service.js';
+import { createTransactionService, DepositError } from './transactions/service.js';
 
 const loginSchema = z.object({
   username: z
@@ -29,6 +30,17 @@ const registerSchema = z.object({
     .max(72)
     .refine((password) => Buffer.byteLength(password, 'utf8') <= 72),
   partnerId: z.string().uuid(),
+});
+
+const depositSchema = z.object({
+  customerId: z.string().uuid(),
+  weightKg: z
+    .number()
+    .positive()
+    .max(999999999.999)
+    .refine((weight) => Number.isInteger(weight * 1000), {
+      message: 'Berat maksimal tiga angka di belakang koma.',
+    }),
 });
 
 function errorResponse(res, status, code, message, details) {
@@ -58,6 +70,7 @@ function isAllowedOrigin(origin, corsOrigins) {
 export function createApp({ pool, jwtSecret, jwtExpiresIn = '1h', corsOrigins = [] }) {
   const app = express();
   const auth = createAuthService({ pool, jwtSecret, jwtExpiresIn });
+  const transactions = createTransactionService(pool);
 
   app.disable('x-powered-by');
   app.use(helmet());
@@ -89,6 +102,86 @@ export function createApp({ pool, jwtSecret, jwtExpiresIn = '1h', corsOrigins = 
       next(error);
     }
   });
+
+  const requireAuthentication = (req, res, next) => {
+    const authorization = req.get('authorization') ?? '';
+    const match = /^Bearer\s+(.+)$/i.exec(authorization);
+    if (!match) {
+      return errorResponse(
+        res,
+        401,
+        'AUTH_REQUIRED',
+        'Silakan login untuk melanjutkan.',
+      );
+    }
+
+    auth
+      .authenticate(match[1])
+      .then((user) => {
+        req.authUser = user;
+        next();
+      })
+      .catch(next);
+  };
+
+  app.get(
+    '/api/v1/members/:customerId',
+    requireAuthentication,
+    async (req, res, next) => {
+      const customerId = z.string().uuid().safeParse(req.params.customerId);
+      if (!customerId.success) {
+        return errorResponse(res, 404, 'CUSTOMER_NOT_FOUND', 'Nasabah tidak ditemukan.');
+      }
+
+      try {
+        const member = await transactions.getMemberForPartner(
+          req.authUser,
+          customerId.data,
+        );
+        res.json({ data: member });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
+
+  app.get('/api/v1/deposits', requireAuthentication, async (req, res, next) => {
+    try {
+      res.json({ data: await transactions.listDeposits(req.authUser) });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  app.post(
+    '/api/v1/deposits',
+    requireAuthentication,
+    async (req, res, next) => {
+      const parsed = depositSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return errorResponse(
+          res,
+          400,
+          'VALIDATION_ERROR',
+          'Masukkan berat sampah yang valid.',
+          parsed.error.issues.map(({ path, message }) => ({
+            field: path.join('.'),
+            message,
+          })),
+        );
+      }
+
+      try {
+        const deposit = await transactions.recordDeposit(
+          req.authUser,
+          parsed.data,
+        );
+        res.status(201).json({ data: deposit });
+      } catch (error) {
+        next(error);
+      }
+    },
+  );
 
   const authRateLimit = rateLimit({
     windowMs: 15 * 60 * 1000,
@@ -167,7 +260,7 @@ export function createApp({ pool, jwtSecret, jwtExpiresIn = '1h', corsOrigins = 
   });
 
   app.use((error, _req, res, _next) => {
-    if (error instanceof AuthError) {
+    if (error instanceof AuthError || error instanceof DepositError) {
       return errorResponse(res, error.status, error.code, error.message);
     }
     if (error instanceof SyntaxError && 'body' in error) {

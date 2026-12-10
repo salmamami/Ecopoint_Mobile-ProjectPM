@@ -63,8 +63,12 @@ before the first server start.
   bearer-token authentication, and rate-limited auth endpoints.
 - Access tokens stored using platform secure storage.
 - Customer and partner home dashboards with role-based navigation. Operational
-  data such as balances, members, and transactions is not available until the
-  corresponding API features are implemented.
+  balance and member-count summaries are not available until the related API
+  features are implemented.
+- Customer QR display, partner QR scanning, and recorded deposit weights with
+  transaction history. The QR flow requires camera permission on Android.
+- Initial partner accounts are linked to the first seeded partner, and can
+  record deposits only for customers registered with that bank.
 - Social sign-in and password reset are not connected yet.
 
 ## Checks

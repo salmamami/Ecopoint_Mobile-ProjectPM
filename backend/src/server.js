@@ -17,16 +17,32 @@ async function seedInitialPartnerAccount() {
   const username = config.initialPartnerUsername.trim().toLowerCase();
   const email = config.initialPartnerEmail.trim().toLowerCase();
   const existing = await pool.query(
-    'SELECT id FROM users WHERE username = $1 OR email = $2',
+    'SELECT id, role FROM users WHERE username = $1 OR email = $2',
     [username, email],
   );
-  if (existing.rowCount > 0) return;
+  let partnerUserId;
 
-  const passwordHash = await bcrypt.hash(config.initialPartnerPassword, 12);
+  if (existing.rowCount > 0) {
+    const user = existing.rows[0];
+    if (user.role !== 'PARTNER') {
+      throw new Error('Initial partner credentials already belong to a customer account.');
+    }
+    partnerUserId = user.id;
+  } else {
+    partnerUserId = randomUUID();
+    const passwordHash = await bcrypt.hash(config.initialPartnerPassword, 12);
+    await pool.query(
+      `INSERT INTO users (id, username, email, password_hash, role, partner_id)
+       VALUES ($1, $2, $3, $4, 'PARTNER', NULL)`,
+      [partnerUserId, username, email, passwordHash],
+    );
+  }
+
   await pool.query(
-    `INSERT INTO users (id, username, email, password_hash, role, partner_id)
-     VALUES ($1, $2, $3, $4, 'PARTNER', NULL)`,
-    [randomUUID(), username, email, passwordHash],
+    `INSERT INTO partner_accounts (user_id, partner_id)
+     VALUES ($1, $2)
+     ON CONFLICT (user_id) DO NOTHING`,
+    [partnerUserId, PARTNERS[0].id],
   );
 }
 

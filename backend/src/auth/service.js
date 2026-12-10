@@ -48,9 +48,14 @@ export function createAuthService({ pool, jwtSecret, jwtExpiresIn }) {
   async function getUserById(id) {
     const result = await pool.query(
       `SELECT users.id, users.username, users.email, users.role,
-              users.partner_id, partners.name AS partner_name
+              COALESCE(users.partner_id, partner_accounts.partner_id) AS partner_id,
+              COALESCE(customer_partners.name, account_partners.name) AS partner_name
        FROM users
-       LEFT JOIN partners ON partners.id = users.partner_id
+       LEFT JOIN partners AS customer_partners
+         ON customer_partners.id = users.partner_id
+       LEFT JOIN partner_accounts ON partner_accounts.user_id = users.id
+       LEFT JOIN partners AS account_partners
+         ON account_partners.id = partner_accounts.partner_id
        WHERE users.id = $1`,
       [id],
     );
@@ -119,9 +124,15 @@ export function createAuthService({ pool, jwtSecret, jwtExpiresIn }) {
       const normalizedPassword = passwordSchema.parse(password);
       const result = await pool.query(
         `SELECT users.id, users.username, users.email, users.password_hash,
-                users.role, users.partner_id, partners.name AS partner_name
+                users.role,
+                COALESCE(users.partner_id, partner_accounts.partner_id) AS partner_id,
+                COALESCE(customer_partners.name, account_partners.name) AS partner_name
          FROM users
-         LEFT JOIN partners ON partners.id = users.partner_id
+         LEFT JOIN partners AS customer_partners
+           ON customer_partners.id = users.partner_id
+         LEFT JOIN partner_accounts ON partner_accounts.user_id = users.id
+         LEFT JOIN partners AS account_partners
+           ON account_partners.id = partner_accounts.partner_id
          WHERE users.username = $1`,
         [normalizedUsername],
       );

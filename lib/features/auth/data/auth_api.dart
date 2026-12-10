@@ -15,6 +15,9 @@ String get _defaultApiBaseUrl => kIsWeb
     ? 'http://${Uri.base.host}:3000/api/v1'
     : 'http://10.0.2.2:3000/api/v1';
 
+String get ecopointApiBaseUrl =>
+    _configuredApiBaseUrl.isEmpty ? _defaultApiBaseUrl : _configuredApiBaseUrl;
+
 class AuthApiException implements Exception {
   const AuthApiException(this.message, {this.statusCode});
 
@@ -108,159 +111,30 @@ class AuthSession {
   }
 }
 
-abstract interface class AuthService {
-  Future<AuthSession?> restoreSession();
-
-  Future<List<AuthPartner>> listPartners();
-
-  Future<AuthSession> login({
-    required String username,
-    required String password,
-  });
-
-  Future<AuthSession> register({
-    required String username,
-    required String email,
-    required String password,
-    required String partnerId,
-  });
-
-  Future<void> logout();
-}
-
-class ApiAuthService implements AuthService {
-  ApiAuthService({
-    String? baseUrl,
-    http.Client? client,
-    FlutterSecureStorage? secureStorage,
-  }) : _baseUrl =
-           (baseUrl ??
-                   (_configuredApiBaseUrl.isEmpty
-                       ? _defaultApiBaseUrl
-                       : _configuredApiBaseUrl))
-               .replaceFirst(RegExp(r'/$'), ''),
-       _client = client ?? http.Client(),
-       _secureStorage = secureStorage ?? const FlutterSecureStorage();
+class EcoPointApiClient {
+  EcoPointApiClient({String? baseUrl, http.Client? client})
+    : _baseUrl = (baseUrl ?? ecopointApiBaseUrl).replaceFirst(
+        RegExp(r'/$'),
+        '',
+      ),
+      _client = client ?? http.Client();
 
   final String _baseUrl;
   final http.Client _client;
-  final FlutterSecureStorage _secureStorage;
 
-  @override
-  Future<AuthSession?> restoreSession() async {
-    final token = await _readToken();
-    if (token == null || token.isEmpty) return null;
+  Future<Map<String, dynamic>> get(String path, {String? accessToken}) =>
+      _request('GET', path, accessToken: accessToken);
 
-    try {
-      final response = await _request('GET', '/auth/me', accessToken: token);
-      final data = _responseData(response);
-      final userData = data['user'];
-      if (userData is! Map<String, dynamic>) {
-        throw const AuthApiException('Data sesi dari server tidak valid.');
-      }
-      return AuthSession(user: AuthUser.fromJson(userData), accessToken: token);
-    } on AuthApiException catch (error) {
-      if (error.statusCode != 401) rethrow;
-      await logout();
-      return null;
-    }
-  }
-
-  Future<String?> _readToken() async {
-    try {
-      return await _secureStorage.read(key: _tokenStorageKey);
-    } on PlatformException {
-      throw const AuthApiException(
-        'Sesi tersimpan tidak dapat dibaca dari perangkat.',
-      );
-    }
-  }
-
-  @override
-  Future<List<AuthPartner>> listPartners() async {
-    final response = await _request('GET', '/partners');
-    final data = response['data'];
-    if (data is! List) {
-      throw const AuthApiException('Daftar mitra dari server tidak valid.');
-    }
-    return data
-        .map((item) {
-          if (item is! Map<String, dynamic>) {
-            throw const AuthApiException('Data mitra dari server tidak valid.');
-          }
-          return AuthPartner.fromJson(item);
-        })
-        .toList(growable: false);
-  }
-
-  @override
-  Future<AuthSession> login({
-    required String username,
-    required String password,
-  }) async {
-    final response = await _request(
-      'POST',
-      '/auth/login',
-      body: {'username': username, 'password': password},
-    );
-    final session = AuthSession.fromJson(_responseData(response));
-    await _saveToken(session.accessToken);
-    return session;
-  }
-
-  @override
-  Future<AuthSession> register({
-    required String username,
-    required String email,
-    required String password,
-    required String partnerId,
-  }) async {
-    final response = await _request(
-      'POST',
-      '/auth/register',
-      body: {
-        'username': username,
-        'email': email,
-        'password': password,
-        'partnerId': partnerId,
-      },
-    );
-    final session = AuthSession.fromJson(_responseData(response));
-    await _saveToken(session.accessToken);
-    return session;
-  }
-
-  Future<void> _saveToken(String token) async {
-    try {
-      await _secureStorage.write(key: _tokenStorageKey, value: token);
-    } on PlatformException {
-      throw const AuthApiException(
-        'Token sesi tidak dapat disimpan di perangkat. Silakan login kembali.',
-      );
-    }
-  }
-
-  @override
-  Future<void> logout() async {
-    try {
-      await _secureStorage.delete(key: _tokenStorageKey);
-    } on PlatformException {
-      throw const AuthApiException('Sesi tidak dapat dihapus dari perangkat.');
-    }
-  }
-
-  Map<String, dynamic> _responseData(Map<String, dynamic> response) {
-    final data = response['data'];
-    if (data is! Map<String, dynamic>) {
-      throw const AuthApiException('Respons dari server tidak valid.');
-    }
-    return data;
-  }
+  Future<Map<String, dynamic>> post(
+    String path, {
+    required Map<String, Object> body,
+    String? accessToken,
+  }) => _request('POST', path, body: body, accessToken: accessToken);
 
   Future<Map<String, dynamic>> _request(
     String method,
     String path, {
-    Map<String, String>? body,
+    Map<String, Object>? body,
     String? accessToken,
   }) async {
     final uri = Uri.parse('$_baseUrl$path');
@@ -310,6 +184,147 @@ class ApiAuthService implements AuthService {
     } on FormatException {
       throw const AuthApiException('Respons server bukan JSON yang valid.');
     }
+  }
+}
+
+abstract interface class AuthService {
+  Future<AuthSession?> restoreSession();
+
+  Future<List<AuthPartner>> listPartners();
+
+  Future<AuthSession> login({
+    required String username,
+    required String password,
+  });
+
+  Future<AuthSession> register({
+    required String username,
+    required String email,
+    required String password,
+    required String partnerId,
+  });
+
+  Future<void> logout();
+}
+
+class ApiAuthService implements AuthService {
+  ApiAuthService({
+    String? baseUrl,
+    http.Client? client,
+    FlutterSecureStorage? secureStorage,
+  }) : _apiClient = EcoPointApiClient(baseUrl: baseUrl, client: client),
+       _secureStorage = secureStorage ?? const FlutterSecureStorage();
+
+  final EcoPointApiClient _apiClient;
+  final FlutterSecureStorage _secureStorage;
+
+  @override
+  Future<AuthSession?> restoreSession() async {
+    final token = await _readToken();
+    if (token == null || token.isEmpty) return null;
+
+    try {
+      final response = await _apiClient.get('/auth/me', accessToken: token);
+      final data = _responseData(response);
+      final userData = data['user'];
+      if (userData is! Map<String, dynamic>) {
+        throw const AuthApiException('Data sesi dari server tidak valid.');
+      }
+      return AuthSession(user: AuthUser.fromJson(userData), accessToken: token);
+    } on AuthApiException catch (error) {
+      if (error.statusCode != 401) rethrow;
+      await logout();
+      return null;
+    }
+  }
+
+  Future<String?> _readToken() async {
+    try {
+      return await _secureStorage.read(key: _tokenStorageKey);
+    } on PlatformException {
+      throw const AuthApiException(
+        'Sesi tersimpan tidak dapat dibaca dari perangkat.',
+      );
+    }
+  }
+
+  @override
+  Future<List<AuthPartner>> listPartners() async {
+    final response = await _apiClient.get('/partners');
+    final data = response['data'];
+    if (data is! List) {
+      throw const AuthApiException('Daftar mitra dari server tidak valid.');
+    }
+    return data
+        .map((item) {
+          if (item is! Map<String, dynamic>) {
+            throw const AuthApiException('Data mitra dari server tidak valid.');
+          }
+          return AuthPartner.fromJson(item);
+        })
+        .toList(growable: false);
+  }
+
+  @override
+  Future<AuthSession> login({
+    required String username,
+    required String password,
+  }) async {
+    final response = await _apiClient.post(
+      '/auth/login',
+      body: {'username': username, 'password': password},
+    );
+    final session = AuthSession.fromJson(_responseData(response));
+    await _saveToken(session.accessToken);
+    return session;
+  }
+
+  @override
+  Future<AuthSession> register({
+    required String username,
+    required String email,
+    required String password,
+    required String partnerId,
+  }) async {
+    final response = await _apiClient.post(
+      '/auth/register',
+      body: {
+        'username': username,
+        'email': email,
+        'password': password,
+        'partnerId': partnerId,
+      },
+    );
+    final session = AuthSession.fromJson(_responseData(response));
+    await _saveToken(session.accessToken);
+    return session;
+  }
+
+  Future<void> _saveToken(String token) async {
+    try {
+      await _secureStorage.write(key: _tokenStorageKey, value: token);
+    } on PlatformException {
+      throw const AuthApiException(
+        'Token sesi tidak dapat disimpan di perangkat. Silakan login kembali.',
+      );
+    }
+  }
+
+  @override
+  Future<void> logout() async {
+    try {
+      await _secureStorage.delete(key: _tokenStorageKey);
+    } on PlatformException {
+      throw const AuthApiException('Sesi tidak dapat dihapus dari perangkat.');
+    }
+  }
+
+  Map<String, dynamic> _responseData(Map<String, dynamic> response) {
+    final data = response['data'];
+    if (data is! Map<String, dynamic>) {
+      throw const AuthApiException('Respons dari server tidak valid.');
+    }
+    return data;
   }
 }
 
