@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'features/auth/data/auth_api.dart';
 import 'features/auth/presentation/auth_flow.dart';
 
 void main() {
@@ -7,7 +8,9 @@ void main() {
 }
 
 class EcoPointApp extends StatelessWidget {
-  const EcoPointApp({super.key});
+  const EcoPointApp({super.key, this.authService});
+
+  final AuthService? authService;
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +25,7 @@ class EcoPointApp extends StatelessWidget {
         scaffoldBackgroundColor: Colors.white,
         useMaterial3: false,
       ),
-      home: const IntroCarousel(),
+      home: AuthGate(authService: authService ?? defaultAuthService),
     );
   }
 }
