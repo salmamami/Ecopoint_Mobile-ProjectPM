@@ -2,16 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 const _tokenStorageKey = 'ecopoint_access_token';
 
-const _configuredApiBaseUrl = String.fromEnvironment(
-  'API_BASE_URL',
-  defaultValue: 'http://10.0.2.2:3000/api/v1',
-);
+const _configuredApiBaseUrl = String.fromEnvironment('API_BASE_URL');
+
+String get _defaultApiBaseUrl => kIsWeb
+    ? 'http://${Uri.base.host}:3000/api/v1'
+    : 'http://10.0.2.2:3000/api/v1';
 
 class AuthApiException implements Exception {
   const AuthApiException(this.message, {this.statusCode});
@@ -128,10 +130,15 @@ abstract interface class AuthService {
 
 class ApiAuthService implements AuthService {
   ApiAuthService({
-    String baseUrl = _configuredApiBaseUrl,
+    String? baseUrl,
     http.Client? client,
     FlutterSecureStorage? secureStorage,
-  }) : _baseUrl = baseUrl.replaceFirst(RegExp(r'/$'), ''),
+  }) : _baseUrl =
+           (baseUrl ??
+                   (_configuredApiBaseUrl.isEmpty
+                       ? _defaultApiBaseUrl
+                       : _configuredApiBaseUrl))
+               .replaceFirst(RegExp(r'/$'), ''),
        _client = client ?? http.Client(),
        _secureStorage = secureStorage ?? const FlutterSecureStorage();
 

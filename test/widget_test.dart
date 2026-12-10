@@ -163,6 +163,37 @@ void main() {
     expect(find.text('Partner Demo'), findsOneWidget);
   });
 
+  testWidgets(
+    'registration reports partner loading errors and disables submit',
+    (WidgetTester tester) async {
+      final service = _FakeAuthService(
+        session: session,
+        partners: const [],
+        partnerLoadError: const AuthApiException(
+          'Koneksi ke server terputus. Coba lagi.',
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: RegisterScreen(authService: service)),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text(
+          'Daftar mitra gagal dimuat: Koneksi ke server terputus. Coba lagi.',
+        ),
+        findsOneWidget,
+      );
+      final submitButton = tester.widget<ElevatedButton>(
+        find.descendant(
+          of: find.byKey(const Key('register-submit')),
+          matching: find.byType(ElevatedButton),
+        ),
+      );
+      expect(submitButton.onPressed, isNull);
+    },
+  );
+
   testWidgets('registration submits customer details and opens the session', (
     WidgetTester tester,
   ) async {
@@ -209,6 +240,7 @@ class _FakeAuthService implements AuthService {
   final AuthSession session;
   final List<AuthPartner> partners;
   final bool restoreExistingSession;
+  final Object? partnerLoadError;
   int loginCalls = 0;
   int registerCalls = 0;
 
@@ -216,6 +248,7 @@ class _FakeAuthService implements AuthService {
     required this.session,
     required this.partners,
     this.restoreExistingSession = false,
+    this.partnerLoadError,
   });
 
   @override
@@ -223,7 +256,10 @@ class _FakeAuthService implements AuthService {
       restoreExistingSession ? session : null;
 
   @override
-  Future<List<AuthPartner>> listPartners() async => partners;
+  Future<List<AuthPartner>> listPartners() async {
+    if (partnerLoadError != null) throw partnerLoadError!;
+    return partners;
+  }
 
   @override
   Future<AuthSession> login({

@@ -604,11 +604,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
       future: _partnersFuture,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
+          final error = snapshot.error;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Daftar mitra gagal dimuat.',
+              Text(
+                error is AuthApiException
+                    ? 'Daftar mitra gagal dimuat: ${error.message}'
+                    : 'Daftar mitra gagal dimuat. Periksa koneksi server.',
                 style: TextStyle(color: Color(0xFFD94747), fontSize: 13),
               ),
               TextButton(
@@ -773,7 +776,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       _PrimaryButton(
                         key: const Key('register-submit'),
                         label: _isSubmitting ? 'Memproses...' : 'Register',
-                        onPressed: _isSubmitting ? null : _submit,
+                        onPressed: _isSubmitting || _selectedPartner == null
+                            ? null
+                            : _submit,
                       ),
                       const SizedBox(height: 24),
                       const _SocialDivider(label: 'Or Register with'),

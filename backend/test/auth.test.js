@@ -31,6 +31,26 @@ test('lists available partners for registration', async () => {
   assert.ok(response.body.data.every(({ id, name }) => id && name));
 });
 
+test('allows configured local web origins on any port', async () => {
+  const localWebApp = createApp({
+    pool,
+    jwtSecret,
+    corsOrigins: ['http://localhost:*', 'http://127.0.0.1:*'],
+  });
+  const origin = 'http://localhost:55475';
+
+  await request(localWebApp)
+    .get('/api/v1/partners')
+    .set('Origin', origin)
+    .expect('Access-Control-Allow-Origin', origin)
+    .expect(200);
+
+  await request(localWebApp)
+    .get('/api/v1/partners')
+    .set('Origin', 'https://localhost:55475')
+    .expect(403);
+});
+
 test('registers a customer, hashes the password, and returns a usable token', async () => {
   const response = await request(app)
     .post('/api/v1/auth/register')

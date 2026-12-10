@@ -21,6 +21,16 @@ flutter run --dart-define=API_BASE_URL=http://192.168.1.10:3000/api/v1
 Replace `192.168.1.10` with the computer's actual LAN IP. Local HTTP traffic is
 allowed only in Android debug builds; use HTTPS for deployed APIs.
 
+For Flutter Web, run the API with the local CORS origins from
+`backend/.env.example`, then run:
+
+```shell
+flutter run -d chrome
+```
+
+The web app uses the browser's current host for the local API address. Set
+`--dart-define=API_BASE_URL=...` when using a different API host.
+
 ## REST API
 
 Requirements: Node.js 22+, Docker Desktop with its Linux engine running.

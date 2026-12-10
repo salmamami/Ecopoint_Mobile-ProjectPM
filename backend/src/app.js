@@ -41,6 +41,20 @@ function errorResponse(res, status, code, message, details) {
   });
 }
 
+function isAllowedOrigin(origin, corsOrigins) {
+  if (corsOrigins.includes(origin)) return true;
+
+  return corsOrigins.some((allowedOrigin) => {
+    if (allowedOrigin === 'http://localhost:*') {
+      return /^http:\/\/localhost(?::\d+)?$/.test(origin);
+    }
+    if (allowedOrigin === 'http://127.0.0.1:*') {
+      return /^http:\/\/127\.0\.0\.1(?::\d+)?$/.test(origin);
+    }
+    return false;
+  });
+}
+
 export function createApp({ pool, jwtSecret, jwtExpiresIn = '1h', corsOrigins = [] }) {
   const app = express();
   const auth = createAuthService({ pool, jwtSecret, jwtExpiresIn });
@@ -50,7 +64,11 @@ export function createApp({ pool, jwtSecret, jwtExpiresIn = '1h', corsOrigins = 
   app.use(
     cors({
       origin(origin, callback) {
-        if (!origin || corsOrigins.length === 0 || corsOrigins.includes(origin)) {
+        if (
+          !origin ||
+          corsOrigins.length === 0 ||
+          isAllowedOrigin(origin, corsOrigins)
+        ) {
           callback(null, true);
           return;
         }
