@@ -52,8 +52,9 @@ before the first server start.
 - REST API registration and login with PostgreSQL, bcrypt password hashing,
   bearer-token authentication, and rate-limited auth endpoints.
 - Access tokens stored using platform secure storage.
-- The post-login screen is temporary until the customer and partner home pages
-  are implemented.
+- Customer and partner home dashboards with role-based navigation. Operational
+  data such as balances, members, and transactions is not available until the
+  corresponding API features are implemented.
 - Social sign-in and password reset are not connected yet.
 
 ## Checks

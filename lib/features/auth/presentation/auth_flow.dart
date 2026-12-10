@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../data/auth_api.dart';
+import '../../home/presentation/home_screen.dart';
 
 const _primaryGreen = Color(0xFF2D7A40);
 const _introBackground = Color(0xFFD9F0D8);
@@ -894,64 +895,10 @@ class _AuthenticatedScreenState extends State<AuthenticatedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final user = widget.session.user;
-    final roleLabel = user.role == 'PARTNER' ? 'Mitra' : 'Nasabah';
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('EcoPoint'),
-        backgroundColor: _primaryGreen,
-        actions: [
-          TextButton.icon(
-            onPressed: _isLoggingOut ? null : _logout,
-            icon: const Icon(Icons.logout, color: Colors.white),
-            label: Text(
-              _isLoggingOut ? 'Keluar...' : 'Keluar',
-              style: const TextStyle(color: Colors.white),
-            ),
-          ),
-        ],
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.check_circle, color: _primaryGreen, size: 64),
-              const SizedBox(height: 16),
-              Text(
-                'Berhasil masuk, ${user.username}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: _ink,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                roleLabel,
-                style: const TextStyle(color: _muted, fontSize: 16),
-              ),
-              if (user.partnerName != null) ...[
-                const SizedBox(height: 4),
-                Text(
-                  user.partnerName!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: _muted),
-                ),
-              ],
-              const SizedBox(height: 20),
-              const Text(
-                'Beranda EcoPoint akan dibuat pada bagian berikutnya.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: _muted),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return HomeScreen(
+      session: widget.session,
+      onLogout: _logout,
+      isLoggingOut: _isLoggingOut,
     );
   }
 }

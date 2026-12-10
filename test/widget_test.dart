@@ -47,7 +47,7 @@ void main() {
     expect(find.byKey(const Key('welcome-register')), findsOneWidget);
   });
 
-  testWidgets('auth gate restores an existing session', (
+  testWidgets('auth gate restores a customer session to customer home', (
     WidgetTester tester,
   ) async {
     final service = _FakeAuthService(
@@ -58,7 +58,51 @@ void main() {
     await tester.pumpWidget(EcoPointApp(authService: service));
     await tester.pumpAndSettle();
 
-    expect(find.text('Berhasil masuk, testuser'), findsOneWidget);
+    expect(find.text('Halo, testuser!'), findsOneWidget);
+    expect(find.text('Mitra tabungan saya'), findsOneWidget);
+  });
+
+  testWidgets('partner sessions open the partner dashboard', (
+    WidgetTester tester,
+  ) async {
+    final partnerSession = AuthSession(
+      accessToken: 'partner-token',
+      user: const AuthUser(
+        id: 'partner-user',
+        username: 'mitra',
+        email: 'mitra@example.com',
+        role: 'PARTNER',
+      ),
+    );
+    final service = _FakeAuthService(
+      session: partnerSession,
+      partners: [partner],
+      restoreExistingSession: true,
+    );
+    await tester.pumpWidget(EcoPointApp(authService: service));
+    await tester.pumpAndSettle();
+
+    expect(find.text('DASHBOARD MITRA'), findsOneWidget);
+    expect(find.text('Data nasabah'), findsOneWidget);
+    expect(find.text('Nasabah'), findsOneWidget);
+  });
+
+  testWidgets('profile allows a user to log out', (WidgetTester tester) async {
+    final service = _FakeAuthService(
+      session: session,
+      partners: [partner],
+      restoreExistingSession: true,
+    );
+    await tester.pumpWidget(EcoPointApp(authService: service));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Profil'));
+    await tester.pumpAndSettle();
+    expect(find.text('Akun Nasabah'), findsOneWidget);
+
+    await tester.tap(find.text('Keluar dari akun'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('welcome-login')), findsOneWidget);
   });
 
   testWidgets('login form validates required credentials', (
@@ -99,8 +143,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(service.loginCalls, 1);
-    expect(find.text('Berhasil masuk, testuser'), findsOneWidget);
-    expect(find.text('Nasabah'), findsOneWidget);
+    expect(find.text('Halo, testuser!'), findsOneWidget);
+    expect(find.text('Mitra tabungan saya'), findsOneWidget);
   });
 
   testWidgets('registration lists partners returned by the auth service', (
@@ -156,7 +200,8 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(service.registerCalls, 1);
-    expect(find.text('Berhasil masuk, testuser'), findsOneWidget);
+    expect(find.text('Halo, testuser!'), findsOneWidget);
+    expect(find.text('Mitra tabungan saya'), findsOneWidget);
   });
 }
 
